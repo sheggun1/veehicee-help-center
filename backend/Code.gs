@@ -115,7 +115,7 @@ function createSession_(request) {
     const expires = new Date(now.getTime() + APP.SESSION_MINUTES * 60000);
     sheet.appendRow([sessionId, code, hash_(hostToken), '', 'WAITING', now, expires, '', cleanLabel_(request.label), '']);
     activity_(sessionId, 'SESSION_CREATED', 'HOST');
-    return {ok:true, sessionId:sessionId, code:code, sessionToken:hostToken, expiresAt:expires.toISOString(), expiresInMinutes:APP.SESSION_MINUTES};
+    return {ok:true, sessionId:sessionId, code:code, sessionToken:hostToken, expiresAt:expires.toISOString(), expiresInMinutes:APP.SESSION_MINUTES, iceServers:iceServers_()};
   } finally {
     lock.releaseLock();
   }
@@ -142,7 +142,7 @@ function joinSession_(request) {
     sheet.getRange(found.row, 5).setValue('ACTIVE');
     sheet.getRange(found.row, 10).setValue(cleanLabel_(request.label));
     activity_(row[0], 'GUEST_JOINED', 'GUEST');
-    return {ok:true, sessionId:row[0], sessionToken:guestToken, status:'ACTIVE', expiresAt:new Date(row[6]).toISOString()};
+    return {ok:true, sessionId:row[0], sessionToken:guestToken, status:'ACTIVE', expiresAt:new Date(row[6]).toISOString(), iceServers:iceServers_()};
   } finally {
     lock.releaseLock();
   }
@@ -234,6 +234,23 @@ function tokenRole_(row, token) {
   if (digest === row[2]) return 'HOST';
   if (digest === row[3]) return 'GUEST';
   throw new Error('Invalid session credentials.');
+}
+
+
+/**
+ * Set Script Properties VRA_TURN_URLS, VRA_TURN_USERNAME and
+ * VRA_TURN_CREDENTIAL to enable TURN. Without these, only public STUN is used.
+ * TURN credentials are returned only after a valid session participant token
+ * has been established.
+ */
+function iceServers_() {
+  const props = PropertiesService.getScriptProperties();
+  const servers = [{urls:['stun:stun.l.google.com:19302']}];
+  const urls = String(props.getProperty('VRA_TURN_URLS') || '').split(',').map(function(x){return x.trim();}).filter(Boolean);
+  const username = String(props.getProperty('VRA_TURN_USERNAME') || '');
+  const credential = String(props.getProperty('VRA_TURN_CREDENTIAL') || '');
+  if (urls.length && username && credential) servers.push({urls:urls, username:username, credential:credential});
+  return servers;
 }
 
 function getSessionStatus_(code) {
