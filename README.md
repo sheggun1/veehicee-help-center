@@ -20,17 +20,19 @@ This is not unattended remote-control software. A web page cannot silently captu
 - **Android/iPhone:** ordinary mobile browsers do not expose full-device screen capture or unrestricted touch injection to websites. The browser-only experience is therefore a join/help/chat flow, not full phone mirroring/control.
 - **Future optional helper:** full Android remote control would require a separately installed, clearly disclosed Android helper using Android's user-approved MediaProjection and Accessibility permissions. It must show a persistent/visible session indicator and offer an immediate stop control.
 
-## Hosting
+## Website and PWA deployment
 
-The project is static and can be hosted on GitHub Pages:
+The project is a static website and installable Progressive Web App. The `pages-deploy.yml` GitHub Actions workflow deploys the repository root to GitHub Pages on pushes to `main`.
 
-1. Open repository Settings → Pages.
-2. Choose Deploy from a branch.
-3. Select `main` and `/ (root)`.
-4. Save and wait for the Pages URL.
-5. Open the HTTPS URL; PWA installation requires a secure context.
+If Pages has not been enabled for this repository yet, open Settings → Pages and set the build/deployment source to GitHub Actions. After the first successful deployment, open `https://sheggun1.github.io/veehicee-help-center/` over HTTPS.
 
-No paid Vercel plan is required.
+### Install the PWA
+
+- **Android (Chrome):** open the website, tap **Install app**, then confirm Install. If the browser does not show an install prompt, use the browser menu → Install app / Add to Home screen.
+- **Windows (Edge/Chrome):** open the website and select **Install app** in the address bar or browser menu.
+- **iPhone/iPad (Safari):** tap Share → Add to Home Screen. iOS does not expose the same automatic install prompt as Chromium browsers.
+
+The website also registers a service worker and caches its app shell for offline reopening. A live support session still requires an internet connection. No paid Vercel plan is required.
 
 ## Network and privacy notes
 
