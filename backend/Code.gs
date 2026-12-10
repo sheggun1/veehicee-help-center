@@ -149,12 +149,18 @@ function joinSession_(request) {
 }
 
 function endSession_(request) {
-  const session = authorizeSession_(request.sessionId, request.sessionToken, true);
-  if (session.values[4] === 'ENDED') return {ok:true, status:'ENDED'};
-  updateSessionCell_(session.row, 5, 'ENDED');
-  sheet_('Sessions').getRange(session.row, 8).setValue(new Date());
-  activity_(session.values[0], 'SESSION_ENDED', 'PARTICIPANT');
-  return {ok:true, status:'ENDED'};
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const session = authorizeSession_(request.sessionId, request.sessionToken, true);
+    if (session.values[4] === 'ENDED') return {ok:true, status:'ENDED'};
+    updateSessionCell_(session.row, 5, 'ENDED');
+    sheet_('Sessions').getRange(session.row, 8).setValue(new Date());
+    activity_(session.values[0], 'SESSION_ENDED', 'PARTICIPANT');
+    return {ok:true, status:'ENDED'};
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function logActivity_(request) {
