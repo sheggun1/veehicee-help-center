@@ -222,7 +222,13 @@ public partial class MainWindow : Window
                 }
             }
         }
-        catch (Exception ex) { StatusText.Text = "Signalling: " + ex.Message; }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Signalling: " + ex.Message;
+            var reason = ex.Message.ToLowerInvariant();
+            if (reason.Contains("expired") || reason.Contains("no longer active") || reason.Contains("invalid session credentials"))
+                await EndSessionAsync(false);
+        }
     }
 
     private async Task SendSignalAsync(JsonObject payload)
