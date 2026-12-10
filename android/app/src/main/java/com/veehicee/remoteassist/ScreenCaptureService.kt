@@ -302,6 +302,9 @@ class ScreenCaptureService : Service() {
         factory = null
         try { egl?.release() } catch (_: Exception) {}
         egl = null
+        Thread {
+            try { apiPost(JSONObject().put("action", "endSession").put("sessionId", sessionId).put("sessionToken", sessionToken)) } catch (_: Exception) {}
+        }.start()
         try { executor.shutdownNow() } catch (_: Exception) {}
         if (notificationStarted) stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
