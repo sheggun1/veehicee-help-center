@@ -1,25 +1,18 @@
-# Veehicee Remote Assist — Android companion starter
+# Veehicee Remote Assist — Android companion
 
-This is a native Android project foundation, not a finished remote-control client.
-
-## Included
-- Native Android app shell branded Veehicee.
-- Android system MediaProjection consent prompt.
+## Implemented source
+- Join a six-character support code using the Apps Script guest-token endpoint.
+- Android system MediaProjection consent prompt before capture.
 - Foreground media-projection service with a persistent notification and Stop action.
-- Local virtual-display capture through ImageReader; captured frames are immediately closed and are not recorded or transmitted.
-- Explicitly declared optional Accessibility Service permission, currently inert.
+- Native WebRTC screen capture and VP8/H264-capable Android video track transmission over peer-to-peer WebRTC.
+- Authenticated SDP/ICE signalling via Apps Script polling; Apps Script does not carry video.
+- Optional AccessibilityService for tap, swipe and text insertion.
+- Accessibility permission must be enabled manually in Android Settings. Remote input then requires a separate per-session in-app opt-in.
+- Input commands are time-bounded and limited to allow-listed actions. Secure Android system/permission surfaces and password fields are blocked.
+- Local stop and session expiry revoke input opt-in, close WebRTC and end the backend session.
 
-## Not included yet
-- WebRTC Android SDK and authenticated signalling integration.
-- Session pairing/token exchange with Apps Script.
-- Actual video frame capture/transport.
-- Remote tap, swipe, text or keyboard commands.
-- Device pairing, TURN credentials, abuse controls, or release signing.
-
-The app intentionally does not transmit, record, or remotely control anything yet. The MediaProjection grant is acquired only after the device owner approves Android's system prompt. Accessibility is not used to execute remote commands.
+## Important limits
+This source has not yet passed a successful CI build or physical-device test. It is not a production APK. Validate MediaProjection lifecycle, screen rotation, app backgrounding, Android-version restrictions, video encoder compatibility and real-network TURN operation before release.
 
 ## Build
-Open the `android/` folder in Android Studio (Giraffe or newer) with JDK 17 and Android SDK 35. Sync Gradle and build the debug APK. No Gradle wrapper is included in this initial source commit.
-
-## Safety requirements before enabling remote control
-Implement authenticated WebRTC data channels, one-time session approval, visible session identity, command allow-lists, foreground notification, emergency stop, session expiry, and a security review. Never enable unattended access by default.
+Open the `android/` folder in Android Studio with JDK 17 and Android SDK 35, sync Gradle and build the debug APK. The GitHub Actions workflow also builds and uploads a debug APK artifact when it runs.
