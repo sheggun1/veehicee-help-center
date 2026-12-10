@@ -274,7 +274,8 @@ function iceServers_(sessionId) {
   const urls = String(props.getProperty('VRA_TURN_URLS') || '').split(',').map(function(x){return x.trim();}).filter(Boolean);
   const sharedSecret = String(props.getProperty('VRA_TURN_SHARED_SECRET') || '');
   if (urls.length && sharedSecret) {
-    const ttl = Math.max(300, Math.min(3600, Number(props.getProperty('VRA_TURN_CREDENTIAL_TTL_SECONDS') || 900)));
+    const configuredTtl = Number(props.getProperty('VRA_TURN_CREDENTIAL_TTL_SECONDS') || 900);
+    const ttl = isFinite(configuredTtl) ? Math.max(300, Math.min(3600, configuredTtl)) : 900;
     const expiry = Math.floor(Date.now() / 1000) + ttl;
     const username = expiry + ':' + String(sessionId).slice(0, 12);
     const digest = Utilities.computeHmacSha1Signature(username, sharedSecret, Utilities.Charset.UTF_8);
