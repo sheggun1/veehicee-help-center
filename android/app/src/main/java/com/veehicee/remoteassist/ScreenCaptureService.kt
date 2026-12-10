@@ -116,7 +116,6 @@ class ScreenCaptureService : Service() {
         virtualDisplay = null
         try { imageReader?.setOnImageAvailableListener(null, null); imageReader?.close() } catch (_: Exception) {}
         imageReader = null
-        try { projection?.unregisterCallback(object : MediaProjection.Callback() {}, null) } catch (_: Exception) {}
         try { projection?.stop() } catch (_: Exception) {}
         projection = null
         stopForeground(STOP_FOREGROUND_REMOVE)
