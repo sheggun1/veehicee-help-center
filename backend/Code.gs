@@ -149,7 +149,7 @@ function joinSession_(request) {
 }
 
 function endSession_(request) {
-  const session = authorizeSession_(request.sessionId, request.sessionToken);
+  const session = authorizeSession_(request.sessionId, request.sessionToken, true);
   if (session.values[4] === 'ENDED') return {ok:true, status:'ENDED'};
   updateSessionCell_(session.row, 5, 'ENDED');
   sheet_('Sessions').getRange(session.row, 8).setValue(new Date());
@@ -274,7 +274,7 @@ function getSessionStatus_(code) {
   return {ok:true, status:row[4], expiresAt:new Date(row[6]).toISOString()};
 }
 
-function authorizeSession_(sessionId, token) {
+function authorizeSession_(sessionId, token, allowEnded) {
   if (!sessionId || !token) throw new Error('Session credentials are required.');
   const sheet = sheet_('Sessions');
   const values = sheet.getDataRange().getValues();
@@ -282,6 +282,10 @@ function authorizeSession_(sessionId, token) {
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
     if (String(row[0]) === String(sessionId)) {
+      if (row[4] === 'ENDED' && allowEnded) {
+        if (digest !== row[2] && digest !== row[3]) throw new Error('Invalid session credentials.');
+        return {row:i + 1, values:row};
+      }
       if (row[4] === 'ENDED' || row[4] === 'EXPIRED') throw new Error('Session is no longer active.');
       if (new Date(row[6]).getTime() < Date.now()) {
         updateSessionCell_(i + 1, 5, 'EXPIRED');
