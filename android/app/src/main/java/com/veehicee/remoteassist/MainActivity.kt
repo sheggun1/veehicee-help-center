@@ -4,21 +4,31 @@ import android.app.Activity
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
+import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.view.Gravity
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val captureRequest = 4102
+    private val executor = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
+    private lateinit var codeInput: EditText
+    private var sessionId = ""
+    private var sessionToken = ""
+    private var iceServers = "[]"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(32, 48, 32, 48)
+            setPadding(28, 40, 28, 40)
         }
         val title = TextView(this).apply {
             text = "VEEHICEE REMOTE ASSIST"
@@ -26,41 +36,109 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val explanation = TextView(this).apply {
-            text = "Your screen is private until you approve sharing. Starting screen capture displays Android's own permission prompt. You can stop sharing from the persistent notification."
-            textSize = 16f
+            text = "Enter the six-character code from your support person. You will review Android's screen-sharing permission before anything is shared. You can stop at any time."
+            textSize = 15f
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 24)
+            setPadding(0, 22, 0, 18)
         }
-        status = TextView(this).apply { text = "Not sharing"; gravity = Gravity.CENTER }
-        val start = Button(this).apply {
-            text = "Start screen sharing"
-            setOnClickListener {
-                val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
-            }
+        codeInput = EditText(this).apply {
+            hint = "SUPPORT CODE"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            isSingleLine = true
+            filters = arrayOf(android.text.InputFilter.AllCaps(), android.text.InputFilter.LengthFilter(6))
+        }
+        status = TextView(this).apply {
+            text = "Not connected"
+            gravity = Gravity.CENTER
+            setPadding(0, 16, 0, 16)
+        }
+        val join = Button(this).apply {
+            text = "Join and share my screen"
+            setOnClickListener { joinSession() }
         }
         val stop = Button(this).apply {
             text = "Stop sharing"
             setOnClickListener {
                 startService(Intent(this@MainActivity, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP))
+                sessionId = ""; sessionToken = ""; iceServers = "[]"
                 status.text = "Sharing stopped"
             }
         }
-        layout.addView(title); layout.addView(explanation); layout.addView(start); layout.addView(stop); layout.addView(status)
+        layout.addView(title); layout.addView(explanation); layout.addView(codeInput)
+        layout.addView(join); layout.addView(stop); layout.addView(status)
         setContentView(layout)
+    }
+
+    private fun joinSession() {
+        val code = codeInput.text.toString().trim().uppercase()
+        if (!Regex("^[A-HJ-NP-Z2-9]{6}$").matches(code)) {
+            status.text = "Enter a valid six-character code."
+            return
+        }
+        status.text = "Verifying session…"
+        executor.execute {
+            try {
+                val response = apiPost(JSONObject().put("action", "joinSession").put("code", code).put("label", "Veehicee Android device"))
+                sessionId = response.getString("sessionId")
+                sessionToken = response.getString("sessionToken")
+                iceServers = response.optJSONArray("iceServers")?.toString() ?: "[]"
+                runOnUiThread {
+                    status.text = "Session verified. Approve Android's screen-sharing prompt to continue."
+                    val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                    startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
+                }
+            } catch (error: Exception) {
+                runOnUiThread { status.text = "Could not join: ${error.message ?: "Please try again."}" }
+            }
+        }
+    }
+
+    private fun apiPost(body: JSONObject): JSONObject {
+        val connection = URL(API_URL).openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 15000
+        connection.readTimeout = 15000
+        connection.doOutput = true
+        connection.setRequestProperty("Content-Type", "text/plain;charset=utf-8")
+        try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val result = JSONObject(stream.bufferedReader().use { it.readText() })
+            if (!result.optBoolean("ok")) throw IllegalStateException(result.optString("error", "Session request failed"))
+            return result
+        } finally { connection.disconnect() }
     }
 
     @Deprecated("Android callback used for MediaProjection user consent")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == captureRequest && resultCode == RESULT_OK && data != null) {
+        if (requestCode == captureRequest && resultCode == RESULT_OK && data != null && sessionId.isNotBlank() && sessionToken.isNotBlank()) {
             val service = Intent(this, ScreenCaptureService::class.java).apply {
                 action = ScreenCaptureService.ACTION_START
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+                putExtra(ScreenCaptureService.EXTRA_SESSION_ID, sessionId)
+                putExtra(ScreenCaptureService.EXTRA_SESSION_TOKEN, sessionToken)
+                putExtra(ScreenCaptureService.EXTRA_ICE_SERVERS, iceServers)
             }
             startForegroundService(service)
-            status.text = "Screen capture is active locally. Network streaming is not connected yet."
-        } else if (requestCode == captureRequest) status.text = "Screen sharing was not approved."
+            status.text = "Sharing screen with the support person. Use Stop Sharing to end."
+        } else if (requestCode == captureRequest) {
+            status.text = "Screen sharing was not approved. Session credentials cleared."
+            if (sessionId.isNotBlank() && sessionToken.isNotBlank()) executor.execute {
+                try { apiPost(JSONObject().put("action","endSession").put("sessionId",sessionId).put("sessionToken",sessionToken)) } catch (_: Exception) {}
+            }
+            sessionId = ""; sessionToken = ""; iceServers = "[]"
+        }
+    }
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val API_URL = "https://script.google.com/macros/s/AKfycbw02dwQqGoFiIZeB_2-M9IePZvJdRDvJ9y6fVaz_znmUqvhxCLfgEboA_4xdzzJxzPSxQ/exec"
     }
 }
