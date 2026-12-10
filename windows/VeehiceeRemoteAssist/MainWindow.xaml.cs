@@ -155,7 +155,6 @@ public partial class MainWindow : Window
         };
         _dataChannel.onmessage += (channel, protocol, bytes) =>
         {
-            if (protocol != DataChannelPayloadProtocols.WebRTC_String) return;
             try
             {
                 var message = JsonNode.Parse(Encoding.UTF8.GetString(bytes))?.AsObject();
@@ -358,8 +357,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void InputConsentCheck_Changed(object sender, RoutedEventArgs e) => SendInputStatus();
-
     private void SendInputStatus()
     {
         if (_dataChannel?.readyState != RTCDataChannelState.open) return;
@@ -446,13 +443,7 @@ public partial class MainWindow : Window
         await EndSessionAsync(true);
     }
 
-    private async void InputConsentCheck_Changed(object sender, RoutedEventArgs e)
-    {
-        SendInputStatus();
-        await Task.CompletedTask;
-    }
-
-    private static async Task<JsonElement> Unused() => await Task.FromResult(default(JsonElement));
+    private void InputConsentCheck_Changed(object sender, RoutedEventArgs e) => SendInputStatus();
 
     private const uint DESKTOP_READOBJECTS = 0x0001;
     private const int UOI_NAME = 2;
