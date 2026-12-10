@@ -1,45 +1,32 @@
-# Veehicee Remote Assist — Native client roadmap
+# Veehicee Remote Assist — native implementation status
 
 ## Product target
-A consent-first remote support product: a support operator views and assists a remote device owner. The owner must initiate screen capture, see a persistent sharing indicator, and be able to stop immediately.
+A consent-first support product. The device owner joins a temporary session, approves screen capture locally, sees a persistent sharing indicator, and can stop immediately.
 
-## Current browser stage
-- Session creation/join and session-token validation through Apps Script.
-- Peer-to-peer WebRTC screen stream and data-channel chat.
-- The remote device owner initiates browser screen sharing; the operator receives the stream.
-- Browser screen capture is desktop-only in the supported flow. Mobile browser restrictions prevent full Android screen capture and remote touch injection.
+## Implemented in source
+- Apps Script session-token authentication plus short-lived, opposite-participant SDP/ICE relay.
+- Browser host receives a native guest offer, answers it, applies ICE candidates, and displays the remote video.
+- Session responses provide STUN plus optional TURN configuration.
+- Browser workspace has a view-only default and an explicit operator-side request toggle for remote tap/swipe/text messages.
+- Android joins by code, requests Android's MediaProjection consent, captures with the WebRTC screen capturer, sends video peer-to-peer, and polls the authenticated signalling API.
+- Android optional AccessibilityService requires a separate Android Settings permission and a separate per-session in-app opt-in. It accepts bounded tap/swipe/text commands, checks timestamps, rejects secure system surfaces and password fields, and is disabled on stop/expiry.
+- Windows joins by code after local consent, captures the desktop and encodes VP8, sends WebRTC video, and uses the same authenticated SDP/ICE relay.
+- Windows remote mouse/text input is separately enabled by the local user. It rejects non-default secure desktops, known credential processes, and UI Automation password fields. A visible session banner and emergency stop are included.
 
-## Android companion (required for full phone support)
-Build a native Android app rather than attempting to bypass browser restrictions:
-1. Pair with a short-lived session and authenticate the device owner.
-2. Start Android MediaProjection only after an explicit Android system consent prompt.
-3. Run a foreground service with a persistent notification while screen capture is active.
-4. Stream video over WebRTC to the operator; do not send media through Apps Script.
-5. Offer an optional AccessibilityService for remote taps/swipes/text only after the owner explicitly enables it in Android Settings. Explain the permission, show every active session, and provide a prominent Stop control.
-6. Default to view-only. Require a separate in-app opt-in before remote input is enabled.
-7. Stop projection, close data channels, invalidate tokens, and clear session state when the owner stops or the session expires.
+## Still required before release
+- Successful Android and Windows CI builds and manual testing on real hardware.
+- Validate Apps Script POST redirects/CORS against the deployed Web App and GitHub Pages origin.
+- Test Android versions, orientation changes, permission revocation, screen lock, accessibility opt-in and emergency stop.
+- Test Windows multiple monitors, display changes, UAC secure desktop, sleep/resume and emergency stop.
+- Configure a real TURN provider with time-limited credentials. The code supports TURN, but no TURN server or credentials have been provisioned.
+- Add signalling quotas, abuse monitoring, stronger identity/pairing, session revocation, audit retention controls and a production security review.
+- Review performance and encoding quality. The Windows VP8 endpoint is a starter implementation and needs profiling.
 
-## Windows companion (required for full desktop control)
-Build a signed desktop helper (e.g. .NET) that:
-1. Shows a local consent dialog before joining a remote-control session.
-2. Captures the desktop and streams via WebRTC.
-3. Receives only allow-listed pointer/keyboard events over an authenticated data channel.
-4. Displays an always-on-top session banner and local emergency stop.
-5. Blocks secure desktop/UAC prompts, credential screens, and protected system surfaces.
-6. Requires a fresh local approval for each session; no unattended access by default.
+## Security boundaries
+- No unattended access by default.
+- Device owner must approve capture in the OS and separately opt in to remote input.
+- Remote input is limited to tap, swipe and text insertion; no arbitrary shell, process launch, privilege escalation, or secure-desktop control.
+- Apps Script carries only session metadata, files and short-lived SDP/ICE messages. Screen video/audio stays on WebRTC.
+- TURN relay is necessary for reliable operation across restrictive NATs; public STUN alone is not sufficient.
 
-## Backend and production hardening
-- Keep Apps Script for low-volume session metadata and audit events, not real-time media.
-- Replace public PeerJS signalling with owned authenticated signalling before public production.
-- Add TURN relay credentials, rate limits, abuse reporting, short session lifetimes, token rotation, and audit retention limits.
-- Use per-device identities and explicit pairing for trusted devices.
-- Keep uploaded files private and enforce type, size, quota, and malware-scanning policy.
-
-## Release gates
-- Test the current browser flow on two independent devices and different networks.
-- Verify Apps Script CORS from the actual GitHub Pages origin and redeploy the latest Code.gs.
-- Build and test Android on supported Android versions, including permission revocation and screen lock.
-- Build and test Windows on supported Windows versions, including sleep, display changes, and emergency stop.
-- Complete a security review before enabling remote input for general users.
-
-This roadmap is a design and implementation checklist, not a claim that the native clients or production security controls already exist.
+The source implementation is not yet a production release. Build and device/network verification are release gates, not assumptions.
