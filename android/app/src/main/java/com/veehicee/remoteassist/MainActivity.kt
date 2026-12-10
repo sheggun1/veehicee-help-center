@@ -60,7 +60,7 @@ class MainActivity : Activity() {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
             }
             startForegroundService(service)
-            status.text = "Screen capture permission granted. Stream transport is not connected yet."
+            status.text = "Screen capture is active locally. Network streaming is not connected yet."
         } else if (requestCode == captureRequest) status.text = "Screen sharing was not approved."
     }
 }
