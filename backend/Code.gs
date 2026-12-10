@@ -243,9 +243,9 @@ function pollSignals_(request) {
     const consumeRows = [];
     for (let i = 1; i < values.length; i++) {
       const row = values[i];
-      if (String(row[1]) !== String(activeSession.values[0])) continue;
       const expiry = new Date(row[6]).getTime();
       if (!expiry || expiry < now) { deleteRows.push(i + 1); continue; }
+      if (String(row[1]) !== String(activeSession.values[0])) continue;
       if (String(row[3]) === activeRecipient && found.length < 50) {
         let payload;
         try { payload = JSON.parse(String(row[4])); } catch (e) { payload = null; }
