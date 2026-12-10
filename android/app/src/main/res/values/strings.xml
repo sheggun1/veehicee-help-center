@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Veehicee Remote Assist</string>
+    <string name="accessibility_description">Optional remote assistance input. Enable only when you understand and approve remote taps and gestures during an active support session.</string>
+</resources>
