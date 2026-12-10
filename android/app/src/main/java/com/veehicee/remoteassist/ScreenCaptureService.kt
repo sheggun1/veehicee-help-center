@@ -325,6 +325,7 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
+        RemoteInputAccessibilityService.disableForSession(this)
         if (!stopping.get()) {
             try { capturer?.stopCapture(); capturer?.dispose() } catch (_: Exception) {}
             try { peerConnection?.close(); peerConnection?.dispose() } catch (_: Exception) {}
