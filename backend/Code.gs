@@ -194,9 +194,17 @@ function sendSignal_(request) {
   const session = authorizeSession_(request.sessionId, request.sessionToken);
   const sender = tokenRole_(session.values, request.sessionToken);
   const recipient = sender === 'HOST' ? 'GUEST' : 'HOST';
-  const payload = JSON.stringify(request.payload || {});
+  const signal = request.payload || {};
+  if (['offer','answer','candidate'].indexOf(String(signal.type || '')) < 0) throw new Error('Unsupported signalling message type.');
+  if (signal.type === 'candidate' && (!signal.candidate || !signal.candidate.candidate)) throw new Error('Invalid ICE candidate.');
+  if ((signal.type === 'offer' || signal.type === 'answer') && (!signal.description || !signal.description.sdp)) throw new Error('Invalid session description.');
+  const payload = JSON.stringify(signal);
   if (payload.length > APP.MAX_SIGNAL_BYTES) throw new Error('Signalling payload is too large.');
   const sheet = sheet_('Signals');
+  const all = sheet.getDataRange().getValues();
+  let pending = 0;
+  for (let i = 1; i < all.length; i++) if (String(all[i][1]) === String(session.values[0]) && new Date(all[i][6]).getTime() > Date.now()) pending++;
+  if (pending >= 200) throw new Error('Signalling queue is busy. Wait and retry.');
   const id = Utilities.getUuid();
   const now = new Date();
   const expiry = new Date(now.getTime() + APP.SIGNAL_TTL_SECONDS * 1000);
@@ -212,6 +220,7 @@ function pollSignals_(request) {
   const now = Date.now();
   const found = [];
   const deleteRows = [];
+  const consumeRows = [];
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
     if (String(row[1]) !== String(session.values[0])) continue;
@@ -220,13 +229,13 @@ function pollSignals_(request) {
     if (String(row[3]) === recipient) {
       let payload;
       try { payload = JSON.parse(String(row[4])); } catch (e) { payload = null; }
-      if (payload) found.push({signalId:String(row[0]), sender:String(row[2]), payload:payload});
-      deleteRows.push(i + 1);
+      if (payload && found.length < 50) { found.push({signalId:String(row[0]), sender:String(row[2]), payload:payload}); consumeRows.push(i + 1); }
     }
   }
   // Delete bottom-up to keep row indexes stable.
-  deleteRows.sort(function(a,b){return b-a;}).forEach(function(row){sheet.deleteRow(row);});
-  return {ok:true, messages:found.slice(0,50), serverTime:new Date().toISOString()};
+  const rowsToDelete = deleteRows.concat(consumeRows);
+  rowsToDelete.sort(function(a,b){return b-a;}).forEach(function(row){sheet.deleteRow(row);});
+  return {ok:true, messages:found, serverTime:new Date().toISOString()};
 }
 
 function tokenRole_(row, token) {
