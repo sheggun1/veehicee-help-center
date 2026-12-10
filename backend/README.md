@@ -31,6 +31,8 @@ Send a POST request with a JSON body to the Web App URL:
 - `{"action":"endSession","sessionId":"...","sessionToken":"..."}`
 - `{"action":"logActivity","sessionId":"...","sessionToken":"...","event":"SCREEN_SHARE_STARTED"}`
 - `{"action":"uploadFile","sessionId":"...","sessionToken":"...","name":"notes.txt","mimeType":"text/plain","base64":"..."}`
+- `{"action":"sendSignal","sessionId":"...","sessionToken":"...","payload":{"type":"offer","description":{...}}}`
+- `{"action":"pollSignals","sessionId":"...","sessionToken":"..."}`
 
 Health check: open the Web App URL in a browser. Session status: append `?action=sessionStatus&code=ABC234`.
 
@@ -43,9 +45,23 @@ For browser requests, use `Content-Type: text/plain;charset=utf-8` for POST to a
 - The guest can join once; ending or expiry invalidates both participants.
 - Uploaded files are limited to 5 MB and remain private in the owner's Drive folder. This initial API does not create public sharing links.
 - This is an initial backend, not a hardened production service. Add rate limiting, abuse monitoring, quotas, and stronger identity verification before public launch.
-- Apps Script stores session metadata and files; it does not carry live screen video/audio. WebRTC remains responsible for peer-to-peer media.
+- Apps Script stores session metadata, private files, and short-lived WebRTC SDP/ICE signalling messages; it does not carry live screen video/audio. Signalling messages are routed only to the opposite authenticated session participant and deleted after retrieval or expiry. WebRTC carries media and data directly between devices.
 - A browser-only website still cannot silently capture or remotely control an Android device.
 
 ## 5. Frontend integration
 
 After deploying, keep the `/exec` URL available. The frontend should call this API for session creation/join/end and file upload. Do not place privileged Google credentials in the public frontend.
+
+## 6. WebRTC relay configuration
+
+The API always returns a public STUN fallback in authenticated create/join responses. For networks that block direct peer-to-peer connectivity, configure a TURN service using Apps Script **Project Settings → Script Properties**:
+
+- `VRA_TURN_URLS`: comma-separated TURN URLs, e.g. `turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp`
+- `VRA_TURN_USERNAME`: short-lived TURN username
+- `VRA_TURN_CREDENTIAL`: corresponding credential
+
+Only authenticated session participants receive the ICE server configuration. Use time-limited TURN credentials from your TURN provider; do not commit TURN secrets to GitHub. Without these properties, relay connectivity is not provided.
+
+## 7. Signalling payloads
+
+Supported message types are `offer`, `answer`, and `candidate`. Keep payloads small; the API rejects signalling JSON larger than 48 KB. See `../docs/WEBRTC-SIGNALING.md` for the protocol sequence.
