@@ -82,8 +82,10 @@ class MainActivity : Activity() {
             text = "Stop sharing"
             setOnClickListener {
                 startService(Intent(this@MainActivity, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP))
-                if (sessionId.isNotBlank() && sessionToken.isNotBlank()) executor.execute {
-                    try { apiPost(JSONObject().put("action", "endSession").put("sessionId", sessionId).put("sessionToken", sessionToken)) } catch (_: Exception) {}
+                val endingSessionId = sessionId
+                val endingToken = sessionToken
+                if (endingSessionId.isNotBlank() && endingToken.isNotBlank()) executor.execute {
+                    try { apiPost(JSONObject().put("action", "endSession").put("sessionId", endingSessionId).put("sessionToken", endingToken)) } catch (_: Exception) {}
                 }
                 RemoteInputAccessibilityService.disableForSession(this@MainActivity)
                 inputOptIn.isChecked = false; inputOptIn.isEnabled = false
@@ -167,8 +169,10 @@ class MainActivity : Activity() {
             status.text = "Sharing screen with the support person. Use Stop Sharing to end."
         } else if (requestCode == captureRequest) {
             status.text = "Screen sharing was not approved. Session credentials cleared."
-            if (sessionId.isNotBlank() && sessionToken.isNotBlank()) executor.execute {
-                try { apiPost(JSONObject().put("action","endSession").put("sessionId",sessionId).put("sessionToken",sessionToken)) } catch (_: Exception) {}
+            val endingSessionId = sessionId
+            val endingToken = sessionToken
+            if (endingSessionId.isNotBlank() && endingToken.isNotBlank()) executor.execute {
+                try { apiPost(JSONObject().put("action","endSession").put("sessionId",endingSessionId).put("sessionToken",endingToken)) } catch (_: Exception) {}
             }
             RemoteInputAccessibilityService.disableForSession(this)
             inputOptIn.isChecked = false; inputOptIn.isEnabled = false
