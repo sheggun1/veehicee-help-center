@@ -57,10 +57,10 @@ After deploying, keep the `/exec` URL available. The frontend should call this A
 The API always returns a public STUN fallback in authenticated create/join responses. For networks that block direct peer-to-peer connectivity, configure a TURN service using Apps Script **Project Settings → Script Properties**:
 
 - `VRA_TURN_URLS`: comma-separated TURN URLs, e.g. `turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp`
-- `VRA_TURN_USERNAME`: short-lived TURN username
-- `VRA_TURN_CREDENTIAL`: corresponding credential
+- `VRA_TURN_SHARED_SECRET`: the shared secret configured on your own coturn server with TURN REST API authentication enabled.
+- `VRA_TURN_CREDENTIAL_TTL_SECONDS`: optional credential lifetime (300–3600 seconds; default 900).
 
-Only authenticated session participants receive the ICE server configuration. Use time-limited TURN credentials from your TURN provider; do not commit TURN secrets to GitHub. Without these properties, relay connectivity is not provided.
+The backend now generates per-session, time-limited coturn REST usernames and HMAC-SHA1 credentials. If your provider issues its own temporary credentials instead, you may use `VRA_TURN_USERNAME` and `VRA_TURN_CREDENTIAL` as a compatibility fallback. Only authenticated session participants receive ICE configuration. Never commit the shared secret or TURN credentials to GitHub. Without a configured TURN provider, relay connectivity is not provided.
 
 ## 7. Signalling payloads
 
