@@ -6,6 +6,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -19,6 +20,7 @@ class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
     private lateinit var codeInput: EditText
+    private lateinit var inputOptIn: CheckBox
     private var sessionId = ""
     private var sessionToken = ""
     private var iceServers = "[]"
@@ -53,6 +55,25 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 16, 0, 16)
         }
+        inputOptIn = CheckBox(this).apply {
+            text = "Allow remote taps and swipes for this session (optional)"
+            isEnabled = false
+            setOnCheckedChangeListener { _, checked ->
+                if (checked && !RemoteInputAccessibilityService.isAvailable()) {
+                    isChecked = false
+                    status.text = "First enable Veehicee Remote Assist in Android Accessibility Settings."
+                } else if (sessionId.isNotBlank()) {
+                    getSharedPreferences(RemoteInputAccessibilityService.PREFS, MODE_PRIVATE).edit()
+                        .putBoolean(RemoteInputAccessibilityService.KEY_ENABLED, checked)
+                        .putString(RemoteInputAccessibilityService.KEY_SESSION, if (checked) sessionId else "")
+                        .apply()
+                }
+            }
+        }
+        val accessibility = Button(this).apply {
+            text = "Set up Android Accessibility permission"
+            setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
         val join = Button(this).apply {
             text = "Join and share my screen"
             setOnClickListener { joinSession() }
@@ -66,7 +87,7 @@ class MainActivity : Activity() {
             }
         }
         layout.addView(title); layout.addView(explanation); layout.addView(codeInput)
-        layout.addView(join); layout.addView(stop); layout.addView(status)
+        layout.addView(join); layout.addView(accessibility); layout.addView(inputOptIn); layout.addView(stop); layout.addView(status)
         setContentView(layout)
     }
 
