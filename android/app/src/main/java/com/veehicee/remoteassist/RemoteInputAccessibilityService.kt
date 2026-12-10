@@ -32,6 +32,7 @@ class RemoteInputAccessibilityService : AccessibilityService() {
     private fun runCommand(sessionId: String, message: JSONObject): Boolean {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         if (!prefs.getBoolean(KEY_ENABLED, false) || prefs.getString(KEY_SESSION, "") != sessionId) return false
+        if (!isSafeActiveWindow()) return false
         val kind = message.optString("kind")
         val age = System.currentTimeMillis() - message.optLong("at", 0L)
         if (age !in 0..10000) return false
@@ -53,6 +54,22 @@ class RemoteInputAccessibilityService : AccessibilityService() {
             "text" -> insertText(message.optString("text").take(500))
             else -> false
         }
+    }
+
+
+    private fun isSafeActiveWindow(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val packageName = root.packageName?.toString().orEmpty()
+        val blocked = listOf("com.android.systemui", "com.android.settings", "com.android.permissioncontroller", "com.google.android.permissioncontroller")
+        if (blocked.any { packageName.startsWith(it) }) {
+            root.recycle()
+            return false
+        }
+        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        val isPassword = focused?.isPassword == true
+        focused?.recycle()
+        root.recycle()
+        return !isPassword
     }
 
     private fun dispatchPath(x1: Double, y1: Double, x2: Double, y2: Double, duration: Long): Boolean {
