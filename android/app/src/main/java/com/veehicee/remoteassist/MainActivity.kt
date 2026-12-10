@@ -82,6 +82,9 @@ class MainActivity : Activity() {
             text = "Stop sharing"
             setOnClickListener {
                 startService(Intent(this@MainActivity, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP))
+                if (sessionId.isNotBlank() && sessionToken.isNotBlank()) executor.execute {
+                    try { apiPost(JSONObject().put("action", "endSession").put("sessionId", sessionId).put("sessionToken", sessionToken)) } catch (_: Exception) {}
+                }
                 RemoteInputAccessibilityService.disableForSession(this@MainActivity)
                 inputOptIn.isChecked = false; inputOptIn.isEnabled = false
                 sessionId = ""; sessionToken = ""; iceServers = "[]"
