@@ -23,3 +23,10 @@ jobs:
         run: dotnet restore windows/VeehiceeRemoteAssist/VeehiceeRemoteAssist.csproj
       - name: Build Windows WPF companion
         run: dotnet build windows/VeehiceeRemoteAssist/VeehiceeRemoteAssist.csproj --configuration Release
+
+      - name: Upload Windows build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: veehicee-windows-build
+          path: windows/VeehiceeRemoteAssist/bin/Release/net8.0-windows/**
+          if-no-files-found: error
