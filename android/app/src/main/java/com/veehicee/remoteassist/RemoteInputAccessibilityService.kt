@@ -93,6 +93,11 @@ class RemoteInputAccessibilityService : AccessibilityService() {
 
         fun isAvailable(): Boolean = instance != null
 
+        fun isEnabledForSession(context: android.content.Context, sessionId: String): Boolean {
+            val prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE)
+            return instance != null && prefs.getBoolean(KEY_ENABLED, false) && prefs.getString(KEY_SESSION, "") == sessionId
+        }
+
         fun handleRemoteCommand(sessionId: String, message: JSONObject): Boolean {
             val service = instance ?: return false
             var accepted = false
