@@ -48,7 +48,7 @@ PeerJS uses its public cloud signalling service by default. Screen media is sent
 
 The shared signalling layer now relays authenticated, short-lived SDP/ICE messages through Apps Script. Browser host, Android guest and Windows guest source paths are wired to that contract. The Android companion uses MediaProjection plus native WebRTC; its optional AccessibilityService accepts only owner-enabled tap, swipe and text commands, and blocks Android system settings/permission surfaces and password fields. The Windows companion uses desktop capture, WebRTC/VP8 and an explicit local input-consent switch; it blocks secure desktops, known credential processes and UI Automation password fields.
 
-These native paths are source implementations and still require successful CI builds and real-device/network testing before release. TURN is supported by configuration but is not provisioned: add your own TURN provider's short-lived credentials to Apps Script Script Properties. Public STUN alone will not work on every mobile or corporate network.
+Both native projects now pass their GitHub Actions builds. Android debug APK and self-contained Windows x64 build artifacts have been generated. Real-device, browser-to-device and network testing is still required before release. TURN is supported by configuration but is not provisioned: add your own TURN provider's short-lived credentials to Apps Script Script Properties. Public STUN alone will not work on every mobile or corporate network.
 
 
 ## Native companion source starters
@@ -60,3 +60,9 @@ These native paths are source implementations and still require successful CI bu
 - `docs/WEBRTC-SIGNALING.md`: shared native/browser WebRTC signalling contract.
 
 These are source foundations, not finished native remote-control clients. The browser edition and native starters must pass device testing and security review before being described as production-ready.
+
+
+## Latest verified build artifacts
+
+- [Android debug APK — GitHub Actions run #35](https://github.com/sheggun1/veehicee-help-center/actions/runs/48626589149)
+- [Windows x64 self-contained app — GitHub Actions run #13](https://github.com/sheggun1/veehicee-help-center/actions/runs/48626705612)
