@@ -5,8 +5,8 @@ This is a native Android project foundation, not a finished remote-control clien
 ## Included
 - Native Android app shell branded Veehicee.
 - Android system MediaProjection consent prompt.
-- Foreground media-projection service and persistent notification.
-- Stop-sharing action.
+- Foreground media-projection service with a persistent notification and Stop action.
+- Local virtual-display capture through ImageReader; captured frames are immediately closed and are not recorded or transmitted.
 - Explicitly declared optional Accessibility Service permission, currently inert.
 
 ## Not included yet
