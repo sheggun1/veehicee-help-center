@@ -43,7 +43,27 @@ function tabs(which){$('hostPanel').classList.toggle('hidden',which!=='host');$(
 $('hostTab').onclick=()=>tabs('host');$('joinTab').onclick=()=>tabs('join');
 function randomCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let out='';for(let i=0;i<6;i++)out+=chars[Math.floor(Math.random()*chars.length)];return out}
 function makePeer(id){return new Promise((resolve,reject)=>{if(!window.Peer){reject(new Error('The connection service could not load. Check your internet connection and refresh.'));return}const p=new Peer(id,{debug:1});p.on('open',()=>resolve(p));p.on('error',reject);p.on('disconnected',()=>setStatus(role==='host'?'hostStatus':'joinStatus','Connection service disconnected. Reconnecting…',false));});}
-$('createBtn').onclick=async()=>{try{$('createBtn').disabled=true;role='host';setStatus('hostStatus','Creating a secure session…');const created=await apiPost({action:'createSession',label:'Veehicee support host'});roomCode=created.code;sessionId=created.sessionId||'';sessionToken=created.sessionToken;iceServers=created.iceServers||iceServers;peer=await makePeer('veehicee-'+roomCode.toLowerCase());$('hostCode').textContent=roomCode;$('hostCodeWrap').classList.remove('hidden');setStatus('hostStatus','Waiting for the other person to join…');peer.on('connection',c=>{if(conn){c.close();return}conn=c;c.on('open',()=>{connected=true;showSession();setStatus('hostStatus','Device connected. Waiting for its owner to share the screen.',true);log('Device owner joined the session.');});c.on('data',handleData);c.on('close',()=>{connected=false;setStatus('hostStatus','Device disconnected.');});});peer.on('call',incoming=>{call=incoming;incoming.answer();incoming.on('stream',stream=>{const v=$('remoteVideo');v.srcObject=stream;v.classList.remove('hidden');$('emptyState').classList.add('hidden');$('mediaStatus').textContent='Viewing the remote device screen.';});});showSession();startSignalPolling();}catch(e){alert('Could not create session: '+(e.message||String(e))+'\\n\\nCheck the Apps Script deployment and browser access settings.');$('createBtn').disabled=false;if(sessionId&&sessionToken)apiPost({action:'endSession',sessionId,sessionToken}).catch(()=>{});sessionId='';sessionToken='';}};
+$('createBtn').onclick=async()=>{
+  try{
+    $('createBtn').disabled=true;role='host';setStatus('hostStatus','Creating a secure session…');
+    const created=await apiPost({action:'createSession',label:'Veehicee support host'});
+    roomCode=created.code;sessionId=created.sessionId||'';sessionToken=created.sessionToken;iceServers=created.iceServers||iceServers;
+    $('hostCode').textContent=roomCode;$('hostCodeWrap').classList.remove('hidden');
+    // PeerJS remains an optional compatibility path for browser guests. Native
+    // clients use the authenticated Apps Script SDP/ICE relay below.
+    try{
+      peer=await makePeer('veehicee-'+roomCode.toLowerCase());
+      peer.on('connection',c=>{if(conn){c.close();return}conn=c;c.on('open',()=>{connected=true;showSession();setStatus('hostStatus','Browser device connected.',true);log('Browser guest joined the session.')});c.on('data',handleData);c.on('close',()=>{connected=false;setStatus('hostStatus','Browser device disconnected.')})});
+      peer.on('call',incoming=>{call=incoming;incoming.answer();incoming.on('stream',stream=>{const v=$('remoteVideo');v.srcObject=stream;v.classList.remove('hidden');$('emptyState').classList.add('hidden');$('mediaStatus').textContent='Viewing the remote device screen.'})});
+    }catch(peerError){peer=null;console.warn('PeerJS unavailable; native signalling remains active.',peerError)}
+    setStatus('hostStatus','Waiting for the other person to join…');showSession();startSignalPolling();
+  }catch(e){
+    alert('Could not create session: '+(e.message||String(e))+'\\n\\nCheck the Apps Script deployment and browser access settings.');
+    $('createBtn').disabled=false;
+    if(sessionId&&sessionToken)apiPost({action:'endSession',sessionId,sessionToken}).catch(()=>{});
+    sessionId='';sessionToken='';
+  }
+};
 $('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(roomCode);$('copyCode').textContent='Copied!';setTimeout(()=>$('copyCode').textContent='Copy code',1500)}catch{alert('Your session code is '+roomCode)}};
 
 $('joinBtn').onclick=async()=>{
