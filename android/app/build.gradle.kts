@@ -1,6 +1,9 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    dependencies {
+        implementation("io.github.webrtc-sdk:android:125.6422.07")
+    }
 }
 android {
     namespace = "com.veehicee.remoteassist"
