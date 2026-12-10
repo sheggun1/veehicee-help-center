@@ -238,11 +238,13 @@ function sheet_(name) {
 function randomCode_() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   // Apps Script has no Web Crypto getRandomValues API; UUID entropy is generated server-side.
-  const entropy = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  const entropy = Utilities.getUuid().replace(/-/g, '');
+  // Map 30 bits from UUID entropy into six 5-bit symbols (32 choices each).
+  const value = parseInt(entropy.slice(0, 8), 16) >>> 0;
   let code = '';
   for (let i = 0; i < 6; i++) {
-    const nibble = parseInt(entropy.charAt(i), 16);
-    code += chars[nibble % chars.length];
+    const index = (value >>> (27 - (i * 5))) & 31;
+    code += chars.charAt(index);
   }
   return code;
 }
