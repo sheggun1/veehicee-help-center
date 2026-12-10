@@ -1,0 +1,22 @@
+<Window x:Class="VeehiceeRemoteAssist.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Veehicee Remote Assist" Height="560" Width="760" MinHeight="480" MinWidth="620" WindowStartupLocation="CenterScreen" Background="#0B1220" Foreground="White">
+  <Grid Margin="32">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel>
+      <TextBlock Text="VEEHICEE" FontSize="15" FontWeight="Bold" Foreground="#65B3FF"/>
+      <TextBlock Text="REMOTE ASSIST" FontSize="30" FontWeight="Bold" Margin="0,6,0,0"/>
+      <TextBlock Text="Windows companion • Consent-first support" Foreground="#AAB8CC" Margin="0,4,0,0"/>
+    </StackPanel>
+    <Border Grid.Row="1" Background="#121E30" CornerRadius="18" Padding="24" Margin="0,28,0,28">
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="Your computer stays under your control." FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Text="This companion is a starter shell. Remote sessions, desktop capture and remote input are not connected yet. When implemented, each session will require local approval and show a persistent sharing indicator." Foreground="#C3CEDD" TextWrapping="Wrap" Margin="0,16,0,20"/>
+        <TextBlock Text="Session code" Foreground="#AAB8CC"/>
+        <TextBox x:Name="SessionCode" Height="42" FontSize="18" MaxLength="6" Padding="10" Background="#0B1220" Foreground="White" BorderBrush="#35506F" Margin="0,6,0,16"/>
+        <CheckBox x:Name="ConsentCheck" Content="I understand this is a remote support session and I approve connecting this computer." Foreground="White" TextWrapping="Wrap" Margin="0,0,0,16"/>
+        <Button x:Name="ConnectButton" Content="Approve session (not connected yet)" Height="46" Background="#0756A8" Foreground="White" FontWeight="Bold" Click="ConnectButton_Click"/>
+        <TextBlock x:Name="StatusText" Text="Status: Not connected" Foreground="#AAB8CC" Margin="0,14,0,0"/>
+      </StackPanel>
+    </Border>
+    <TextBlock Grid.Row="2" Text="Local consent required • No unattended access • Veehicee" Foreground="#8292A8" HorizontalAlignment="Center"/>
+  </Grid>
+</Window>
