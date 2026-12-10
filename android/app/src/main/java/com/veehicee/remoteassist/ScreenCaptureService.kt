@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.projection.MediaProjection
 import android.os.Build
 import android.os.IBinder
 import android.util.DisplayMetrics
@@ -42,7 +41,6 @@ import org.json.JSONTokener
  * peer-to-peer; Apps Script carries only short-lived SDP/ICE messages.
  */
 class ScreenCaptureService : Service() {
-    private var projection: MediaProjection? = null
     private var capturer: ScreenCapturerAndroid? = null
     private var egl: EglBase? = null
     private var factory: PeerConnectionFactory? = null
@@ -51,7 +49,6 @@ class ScreenCaptureService : Service() {
     private var textureHelper: SurfaceTextureHelper? = null
     private var peerConnection: PeerConnection? = null
     private var dataChannel: DataChannel? = null
-    private var projectionCallback: MediaProjection.Callback? = null
     private var sessionId = ""
     private var sessionToken = ""
     private var iceServersJson = "[]"
@@ -84,12 +81,6 @@ class ScreenCaptureService : Service() {
         startForegroundCompat()
         notificationStarted = true
         try {
-            val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
-            projection = projectionManager.getMediaProjection(resultCode, data)
-            projectionCallback = object : MediaProjection.Callback() {
-                override fun onStop() { stopCapture() }
-            }
-            projection?.registerCallback(projectionCallback!!, null)
             startWebRtc(data)
         } catch (_: Exception) {
             stopCapture()
@@ -151,7 +142,7 @@ class ScreenCaptureService : Service() {
 
         videoSource = factory!!.createVideoSource(true)
         textureHelper = SurfaceTextureHelper.create("VeehiceeCapture", egl!!.eglBaseContext)
-        capturer = ScreenCapturerAndroid(permissionData, object : MediaProjection.Callback() {
+        capturer = ScreenCapturerAndroid(permissionData, object : android.media.projection.MediaProjection.Callback() {
             override fun onStop() { stopCapture() }
         })
         capturer!!.initialize(textureHelper, applicationContext, videoSource!!.capturerObserver)
@@ -310,10 +301,6 @@ class ScreenCaptureService : Service() {
         factory = null
         try { egl?.release() } catch (_: Exception) {}
         egl = null
-        try { projectionCallback?.let { projection?.unregisterCallback(it) } } catch (_: Exception) {}
-        projectionCallback = null
-        try { projection?.stop() } catch (_: Exception) {}
-        projection = null
         try { executor.shutdownNow() } catch (_: Exception) {}
         if (notificationStarted) stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -326,8 +313,6 @@ class ScreenCaptureService : Service() {
             try { dataChannel?.dispose() } catch (_: Exception) {}
             try { videoTrack?.dispose(); videoSource?.dispose() } catch (_: Exception) {}
             try { textureHelper?.dispose(); factory?.dispose(); egl?.release() } catch (_: Exception) {}
-            try { projectionCallback?.let { projection?.unregisterCallback(it) } } catch (_: Exception) {}
-            try { projection?.stop() } catch (_: Exception) {}
             try { executor.shutdownNow() } catch (_: Exception) {}
         }
         super.onDestroy()
