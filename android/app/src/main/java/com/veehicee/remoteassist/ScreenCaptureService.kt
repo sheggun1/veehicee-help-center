@@ -33,7 +33,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import org.json.JSONTokener
 
 /**
  * Consent-first Android WebRTC guest. MediaProjection is obtained only from
@@ -63,7 +62,7 @@ class ScreenCaptureService : Service() {
             stopCapture()
             return START_NOT_STICKY
         }
-        if (peerConnection != null || projection != null) {
+        if (peerConnection != null || capturer != null) {
             stopCapture()
             return START_NOT_STICKY
         }
@@ -131,7 +130,7 @@ class ScreenCaptureService : Service() {
             override fun onRemoveStream(stream: org.webrtc.MediaStream) {}
             override fun onDataChannel(channel: DataChannel) { attachDataChannel(channel) }
             override fun onRenegotiationNeeded() {}
-            override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) {}
+            override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<org.webrtc.MediaStream>) {}
         }
         peerConnection = factory!!.createPeerConnection(PeerConnection.RTCConfiguration(rtcIceServers), observer)
             ?: throw IllegalStateException("Unable to create WebRTC connection")
