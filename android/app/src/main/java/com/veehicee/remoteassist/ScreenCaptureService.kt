@@ -232,7 +232,10 @@ class ScreenCaptureService : Service() {
                     }
                 }
             }
-        } catch (_: Exception) { }
+        } catch (error: Exception) {
+            val message = error.message.orEmpty().lowercase()
+            if (message.contains("expired") || message.contains("no longer active") || message.contains("invalid session credentials")) stopCapture()
+        }
     }
 
     private fun sendSignal(payload: JSONObject) {
@@ -294,6 +297,7 @@ class ScreenCaptureService : Service() {
 
     private fun stopCapture() {
         if (!stopping.compareAndSet(false, true)) return
+        RemoteInputAccessibilityService.disableForSession(this)
         try { capturer?.stopCapture() } catch (_: Exception) {}
         try { capturer?.dispose() } catch (_: Exception) {}
         capturer = null
