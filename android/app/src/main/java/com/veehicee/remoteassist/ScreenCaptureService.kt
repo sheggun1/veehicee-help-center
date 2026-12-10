@@ -176,7 +176,9 @@ class ScreenCaptureService : Service() {
     private fun attachDataChannel(channel: DataChannel) {
         channel.registerObserver(object : DataChannel.Observer {
             override fun onBufferedAmountChange(previousAmount: Long) {}
-            override fun onStateChange() {}
+            override fun onStateChange() {
+                if (channel.state() == DataChannel.State.OPEN) sendControlStatus(RemoteInputAccessibilityService.isEnabledForSession(this@ScreenCaptureService, sessionId))
+            }
             override fun onMessage(buffer: DataChannel.Buffer) {
                 // Remote input remains disabled until the owner explicitly enables
                 // the accessibility helper for this session. Never execute blindly.
