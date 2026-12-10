@@ -186,6 +186,6 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val API_URL = "https://script.google.com/macros/s/AKfycbw02dwQqGoFiIZeB_2-M9IePZvJdRDvJ9y6fVaz_znmUqvhxCLfgEboA_4xdzzJxzPSxQ/exec"
+        private const val API_URL = "https://script.google.com/macros/s/AKfycbw9T-pUogXk7hNVoVIE7dVZAKgdbbpr7t3LP03wgyDMFs3A_7k8lfbY56yiIRrqNcb2sA/exec"
     }
 }
