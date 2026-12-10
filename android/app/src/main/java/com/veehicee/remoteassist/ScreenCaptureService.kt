@@ -131,6 +131,7 @@ class ScreenCaptureService : Service() {
             override fun onDataChannel(channel: DataChannel) { attachDataChannel(channel) }
             override fun onRenegotiationNeeded() {}
             override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<org.webrtc.MediaStream>) {}
+            override fun onTrack(transceiver: org.webrtc.RtpTransceiver) {}
         }
         peerConnection = factory!!.createPeerConnection(PeerConnection.RTCConfiguration(rtcIceServers), observer)
             ?: throw IllegalStateException("Unable to create WebRTC connection")
