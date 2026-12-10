@@ -200,42 +200,58 @@ function sendSignal_(request) {
   if ((signal.type === 'offer' || signal.type === 'answer') && (!signal.description || !signal.description.sdp)) throw new Error('Invalid session description.');
   const payload = JSON.stringify(signal);
   if (payload.length > APP.MAX_SIGNAL_BYTES) throw new Error('Signalling payload is too large.');
-  const sheet = sheet_('Signals');
-  const all = sheet.getDataRange().getValues();
-  let pending = 0;
-  for (let i = 1; i < all.length; i++) if (String(all[i][1]) === String(session.values[0]) && new Date(all[i][6]).getTime() > Date.now()) pending++;
-  if (pending >= 200) throw new Error('Signalling queue is busy. Wait and retry.');
-  const id = Utilities.getUuid();
-  const now = new Date();
-  const expiry = new Date(now.getTime() + APP.SIGNAL_TTL_SECONDS * 1000);
-  sheet.appendRow([id, session.values[0], sender, recipient, payload, now, expiry]);
-  return {ok:true, signalId:id, expiresAt:expiry.toISOString()};
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = sheet_('Signals');
+    const all = sheet.getDataRange().getValues();
+    let pending = 0;
+    for (let i = 1; i < all.length; i++) {
+      if (String(all[i][1]) === String(session.values[0]) && new Date(all[i][6]).getTime() > Date.now()) pending++;
+    }
+    if (pending >= 200) throw new Error('Signalling queue is busy. Wait and retry.');
+    const id = Utilities.getUuid();
+    const now = new Date();
+    const expiry = new Date(now.getTime() + APP.SIGNAL_TTL_SECONDS * 1000);
+    sheet.appendRow([id, session.values[0], sender, recipient, payload, now, expiry]);
+    return {ok:true, signalId:id, expiresAt:expiry.toISOString()};
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function pollSignals_(request) {
   const session = authorizeSession_(request.sessionId, request.sessionToken);
   const recipient = tokenRole_(session.values, request.sessionToken);
-  const sheet = sheet_('Signals');
-  const values = sheet.getDataRange().getValues();
-  const now = Date.now();
-  const found = [];
-  const deleteRows = [];
-  const consumeRows = [];
-  for (let i = 1; i < values.length; i++) {
-    const row = values[i];
-    if (String(row[1]) !== String(session.values[0])) continue;
-    const expiry = new Date(row[6]).getTime();
-    if (!expiry || expiry < now) { deleteRows.push(i + 1); continue; }
-    if (String(row[3]) === recipient) {
-      let payload;
-      try { payload = JSON.parse(String(row[4])); } catch (e) { payload = null; }
-      if (payload && found.length < 50) { found.push({signalId:String(row[0]), sender:String(row[2]), payload:payload}); consumeRows.push(i + 1); }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = sheet_('Signals');
+    const values = sheet.getDataRange().getValues();
+    const now = Date.now();
+    const found = [];
+    const deleteRows = [];
+    const consumeRows = [];
+    for (let i = 1; i < values.length; i++) {
+      const row = values[i];
+      if (String(row[1]) !== String(session.values[0])) continue;
+      const expiry = new Date(row[6]).getTime();
+      if (!expiry || expiry < now) { deleteRows.push(i + 1); continue; }
+      if (String(row[3]) === recipient && found.length < 50) {
+        let payload;
+        try { payload = JSON.parse(String(row[4])); } catch (e) { payload = null; }
+        if (payload) {
+          found.push({signalId:String(row[0]), sender:String(row[2]), payload:payload});
+          consumeRows.push(i + 1);
+        } else deleteRows.push(i + 1);
+      }
     }
+    const rowsToDelete = deleteRows.concat(consumeRows);
+    rowsToDelete.sort(function(a,b){return b-a;}).forEach(function(row){sheet.deleteRow(row);});
+    return {ok:true, messages:found, serverTime:new Date().toISOString()};
+  } finally {
+    lock.releaseLock();
   }
-  // Delete bottom-up to keep row indexes stable.
-  const rowsToDelete = deleteRows.concat(consumeRows);
-  rowsToDelete.sort(function(a,b){return b-a;}).forEach(function(row){sheet.deleteRow(row);});
-  return {ok:true, messages:found, serverTime:new Date().toISOString()};
 }
 
 function tokenRole_(row, token) {
