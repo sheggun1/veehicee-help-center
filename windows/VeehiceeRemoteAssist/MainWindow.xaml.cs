@@ -24,7 +24,7 @@ namespace VeehiceeRemoteAssist;
 
 public partial class MainWindow : Window
 {
-    private const string ApiUrl = "https://script.google.com/macros/s/AKfycbw02dwQqGoFiIZeB_2-M9IePZvJdRDvJ9y6fVaz_znmUqvhxCLfgEboA_4xdzzJxzPSxQ/exec";
+    private const string ApiUrl = "https://script.google.com/macros/s/AKfycbw9T-pUogXk7hNVoVIE7dVZAKgdbbpr7t3LP03wgyDMFs3A_7k8lfbY56yiIRrqNcb2sA/exec";
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false });
     private RTCPeerConnection? _peer;
     private RTCDataChannel? _dataChannel;
