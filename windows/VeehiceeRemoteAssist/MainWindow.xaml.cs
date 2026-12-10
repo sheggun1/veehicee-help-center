@@ -18,7 +18,7 @@ using System.Windows.Automation;
 using System.Windows.Threading;
 using SIPSorcery.Net;
 using SIPSorceryMedia.Abstractions;
-using SIPSorceryMedia.Encoders;
+using Vpx.Net;
 
 namespace VeehiceeRemoteAssist;
 
@@ -28,7 +28,7 @@ public partial class MainWindow : Window
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false });
     private RTCPeerConnection? _peer;
     private RTCDataChannel? _dataChannel;
-    private VideoEncoderEndPoint? _videoEncoder;
+    private Vp8NetVideoEncoderEndPoint? _videoEncoder;
     private DispatcherTimer? _signalTimer;
     private DispatcherTimer? _captureTimer;
     private string _sessionId = "";
@@ -134,7 +134,7 @@ public partial class MainWindow : Window
         _peer.onconnectionstatechange += state =>
             Dispatcher.Invoke(() => StatusText.Text = "WebRTC: " + state);
 
-        _videoEncoder = new VideoEncoderEndPoint();
+        _videoEncoder = new Vp8NetVideoEncoderEndPoint();
         _videoEncoder.RestrictFormats(format => format.Codec == VideoCodecsEnum.VP8);
         var videoTrack = new MediaStreamTrack(_videoEncoder.GetVideoSourceFormats(), MediaStreamStatusEnum.SendOnly);
         _peer.addTrack(videoTrack);
