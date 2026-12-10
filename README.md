@@ -6,7 +6,7 @@ A Veehicee-branded, browser-first Progressive Web App for consent-based remote s
 
 - Installable PWA on supported browsers.
 - Temporary six-character session codes.
-- Desktop screen sharing using the browser's native screen-capture permission prompt.
+- Remote-device screen sharing initiated by the device owner using the browser's native screen-capture permission prompt (desktop browsers only).
 - WebRTC peer-to-peer screen media using PeerJS signalling.
 - Lightweight in-session text chat.
 - Session termination and visible consent boundaries.
