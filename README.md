@@ -36,12 +36,6 @@ No paid Vercel plan is required.
 
 PeerJS uses its public cloud signalling service by default. Screen media is sent through WebRTC and may require STUN/TURN relay support depending on the networks. A production deployment should use an owned signalling service and a TURN service with credentials, short-lived session tokens, rate limits, and abuse controls. Do not treat a six-character code as strong authentication; share it privately and close sessions when finished.
 
-## Figma
-
-Design file: https://www.figma.com/design/Nxcrrdi9qlhOAtS7IIsX55
-
-The Figma file was created, but the available Figma MCP design-call quota was reached before editable screen composition could be completed. The working responsive interface is implemented in this repository.
-
 ## Files
 
 - `index.html` — responsive PWA and session UI
