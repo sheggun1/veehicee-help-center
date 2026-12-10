@@ -203,17 +203,18 @@ function sendSignal_(request) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
+    const activeSession = authorizeSession_(request.sessionId, request.sessionToken);
     const sheet = sheet_('Signals');
     const all = sheet.getDataRange().getValues();
     let pending = 0;
     for (let i = 1; i < all.length; i++) {
-      if (String(all[i][1]) === String(session.values[0]) && new Date(all[i][6]).getTime() > Date.now()) pending++;
+      if (String(all[i][1]) === String(activeSession.values[0]) && new Date(all[i][6]).getTime() > Date.now()) pending++;
     }
     if (pending >= 200) throw new Error('Signalling queue is busy. Wait and retry.');
     const id = Utilities.getUuid();
     const now = new Date();
     const expiry = new Date(now.getTime() + APP.SIGNAL_TTL_SECONDS * 1000);
-    sheet.appendRow([id, session.values[0], sender, recipient, payload, now, expiry]);
+    sheet.appendRow([id, activeSession.values[0], sender, recipient, payload, now, expiry]);
     return {ok:true, signalId:id, expiresAt:expiry.toISOString()};
   } finally {
     lock.releaseLock();
@@ -226,6 +227,8 @@ function pollSignals_(request) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
+    const activeSession = authorizeSession_(request.sessionId, request.sessionToken);
+    const activeRecipient = tokenRole_(activeSession.values, request.sessionToken);
     const sheet = sheet_('Signals');
     const values = sheet.getDataRange().getValues();
     const now = Date.now();
@@ -234,10 +237,10 @@ function pollSignals_(request) {
     const consumeRows = [];
     for (let i = 1; i < values.length; i++) {
       const row = values[i];
-      if (String(row[1]) !== String(session.values[0])) continue;
+      if (String(row[1]) !== String(activeSession.values[0])) continue;
       const expiry = new Date(row[6]).getTime();
       if (!expiry || expiry < now) { deleteRows.push(i + 1); continue; }
-      if (String(row[3]) === recipient && found.length < 50) {
+      if (String(row[3]) === activeRecipient && found.length < 50) {
         let payload;
         try { payload = JSON.parse(String(row[4])); } catch (e) { payload = null; }
         if (payload) {
