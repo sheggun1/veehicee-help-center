@@ -110,7 +110,7 @@ function createSession_(request) {
     const expires = new Date(now.getTime() + APP.SESSION_MINUTES * 60000);
     sheet.appendRow([sessionId, code, hash_(hostToken), '', 'WAITING', now, expires, '', cleanLabel_(request.label), '']);
     activity_(sessionId, 'SESSION_CREATED', 'HOST');
-    return {ok:true, code:code, sessionToken:hostToken, expiresAt:expires.toISOString(), expiresInMinutes:APP.SESSION_MINUTES};
+    return {ok:true, sessionId:sessionId, code:code, sessionToken:hostToken, expiresAt:expires.toISOString(), expiresInMinutes:APP.SESSION_MINUTES};
   } finally {
     lock.releaseLock();
   }
