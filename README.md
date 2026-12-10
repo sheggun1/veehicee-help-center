@@ -46,13 +46,17 @@ PeerJS uses its public cloud signalling service by default. Screen media is sent
 
 ## Development status
 
-Browser-first MVP scaffold. Test on HTTPS with two separate devices/browsers. Screen capture requires a compatible desktop browser and an explicit user gesture/permission.
+The shared signalling layer now relays authenticated, short-lived SDP/ICE messages through Apps Script. Browser host, Android guest and Windows guest source paths are wired to that contract. The Android companion uses MediaProjection plus native WebRTC; its optional AccessibilityService accepts only owner-enabled tap, swipe and text commands, and blocks Android system settings/permission surfaces and password fields. The Windows companion uses desktop capture, WebRTC/VP8 and an explicit local input-consent switch; it blocks secure desktops, known credential processes and UI Automation password fields.
+
+These native paths are source implementations and still require successful CI builds and real-device/network testing before release. TURN is supported by configuration but is not provisioned: add your own TURN provider's short-lived credentials to Apps Script Script Properties. Public STUN alone will not work on every mobile or corporate network.
 
 
 ## Native companion source starters
 
-- `android/`: Android app shell with owner-approved MediaProjection permission flow and persistent foreground notification. It does not yet stream frames or accept remote input.
-- `windows/`: Windows WPF consent-flow shell. It does not yet connect to sessions, capture the desktop, or inject input.
-- `.github/workflows/android-build.yml`: Android debug build workflow; its first hosted run is still required to verify compilation.
+- `android/`: Android guest app with session-code join, owner-approved MediaProjection, native WebRTC video, authenticated SDP/ICE polling, and optional Accessibility-based tap/swipe/text input.
+- `windows/`: Windows WPF guest app with local consent, desktop capture, WebRTC/VP8 transmission, authenticated SDP/ICE polling, and owner-approved mouse/text input.
+- `.github/workflows/android-build.yml`: Android debug build workflow.
+- `.github/workflows/windows-build.yml`: Windows WPF build workflow.
+- `docs/WEBRTC-SIGNALING.md`: shared native/browser WebRTC signalling contract.
 
 These are source foundations, not finished native remote-control clients. The browser edition and native starters must pass device testing and security review before being described as production-ready.
