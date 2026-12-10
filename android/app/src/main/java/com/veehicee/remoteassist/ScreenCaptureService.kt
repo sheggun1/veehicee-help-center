@@ -243,22 +243,31 @@ class ScreenCaptureService : Service() {
     }
 
     private fun apiPost(body: JSONObject): JSONObject {
-        val url = URL(API_URL)
-        val connection = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 15000
-            readTimeout = 15000
-            doOutput = true
-            setRequestProperty("Content-Type", "text/plain;charset=utf-8")
+        var target = URL(API_URL)
+        val payload = body.toString().toByteArray(Charsets.UTF_8)
+        for (attempt in 0..3) {
+            val connection = target.openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "text/plain;charset=utf-8")
+            try {
+                connection.outputStream.use { it.write(payload) }
+                val code = connection.responseCode
+                if (code in 300..399) {
+                    val location = connection.getHeaderField("Location") ?: throw IllegalStateException("API redirect did not include a destination.")
+                    target = URL(target, location)
+                    continue
+                }
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val result = JSONObject(stream.bufferedReader().use { it.readText() })
+                if (!result.optBoolean("ok")) throw IllegalStateException(result.optString("error", "API request failed"))
+                return result
+            } finally { connection.disconnect() }
         }
-        try {
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
-            val text = stream.bufferedReader().use { it.readText() }
-            val result = JSONObject(text)
-            if (!result.optBoolean("ok")) throw IllegalStateException(result.optString("error", "API request failed"))
-            return result
-        } finally { connection.disconnect() }
+        throw IllegalStateException("The Apps Script API redirected too many times.")
     }
 
     private fun startForegroundCompat() {
