@@ -47,3 +47,12 @@ PeerJS uses its public cloud signalling service by default. Screen media is sent
 ## Development status
 
 Browser-first MVP scaffold. Test on HTTPS with two separate devices/browsers. Screen capture requires a compatible desktop browser and an explicit user gesture/permission.
+
+
+## Native companion source starters
+
+- `android/`: Android app shell with owner-approved MediaProjection permission flow and persistent foreground notification. It does not yet stream frames or accept remote input.
+- `windows/`: Windows WPF consent-flow shell. It does not yet connect to sessions, capture the desktop, or inject input.
+- `.github/workflows/android-build.yml`: Android debug build workflow; its first hosted run is still required to verify compilation.
+
+These are source foundations, not finished native remote-control clients. The browser edition and native starters must pass device testing and security review before being described as production-ready.
