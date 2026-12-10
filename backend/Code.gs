@@ -1,0 +1,259 @@
+/**
+ * Veehicee Remote Assist — Apps Script backend
+ * Run setupVeehiceeRemoteAssist() once as the project owner.
+ * Deploy as a Web App (Execute as: Me; access: Anyone).
+ *
+ * This API manages sessions and private Drive file storage.
+ * WebRTC media must continue to flow peer-to-peer; Apps Script is not a media server.
+ */
+
+const APP = {
+  VERSION: '1.0.0',
+  SESSION_MINUTES: 30,
+  MAX_FILE_BYTES: 5 * 1024 * 1024,
+  PROP_SHEET_ID: 'VRA_SPREADSHEET_ID',
+  PROP_FOLDER_ID: 'VRA_DRIVE_FOLDER_ID',
+  SHEETS: {
+    Sessions: ['SessionId', 'Code', 'HostTokenHash', 'GuestTokenHash', 'Status', 'CreatedAt', 'ExpiresAt', 'EndedAt', 'HostLabel', 'GuestLabel'],
+    Activity: ['Timestamp', 'SessionId', 'Event', 'Actor'],
+    Files: ['Timestamp', 'SessionId', 'FileId', 'Name', 'MimeType', 'SizeBytes', 'UploadedBy']
+  }
+};
+
+function setupVeehiceeRemoteAssist() {
+  const props = PropertiesService.getScriptProperties();
+  let ss;
+  const existingId = props.getProperty(APP.PROP_SHEET_ID);
+  if (existingId) {
+    try { ss = SpreadsheetApp.openById(existingId); } catch (e) {}
+  }
+  if (!ss) {
+    ss = SpreadsheetApp.create('Veehicee Remote Assist Data');
+    props.setProperty(APP.PROP_SHEET_ID, ss.getId());
+  }
+  Object.keys(APP.SHEETS).forEach(function(name) {
+    let sheet = ss.getSheetByName(name);
+    if (!sheet) sheet = ss.insertSheet(name);
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(APP.SHEETS[name]);
+      sheet.setFrozenRows(1);
+    }
+  });
+  const defaultSheet = ss.getSheetByName('Sheet1');
+  if (defaultSheet && ss.getSheets().length > 1 && defaultSheet.getLastRow() === 0) {
+    ss.deleteSheet(defaultSheet);
+  }
+
+  let folderId = props.getProperty(APP.PROP_FOLDER_ID);
+  let folder;
+  if (folderId) {
+    try { folder = DriveApp.getFolderById(folderId); } catch (e) {}
+  }
+  if (!folder) {
+    folder = DriveApp.createFolder('Veehicee Remote Assist Files');
+    props.setProperty(APP.PROP_FOLDER_ID, folder.getId());
+  }
+  return {
+    ok: true,
+    version: APP.VERSION,
+    spreadsheetUrl: ss.getUrl(),
+    driveFolderUrl: folder.getUrl(),
+    message: 'Setup complete. Keep the spreadsheet and Drive folder private.'
+  };
+}
+
+function doGet(e) {
+  const action = e && e.parameter ? String(e.parameter.action || 'health') : 'health';
+  if (action === 'health') return output_({ok:true, app:'Veehicee Remote Assist API', version:APP.VERSION});
+  if (action === 'sessionStatus') {
+    const result = getSessionStatus_(String(e.parameter.code || '').trim().toUpperCase());
+    return output_(result);
+  }
+  return output_({ok:false, error:'Unsupported GET action.'});
+}
+
+function doPost(e) {
+  try {
+    const raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
+    const request = JSON.parse(raw);
+    const action = String(request.action || '');
+    let result;
+    switch (action) {
+      case 'createSession': result = createSession_(request); break;
+      case 'joinSession': result = joinSession_(request); break;
+      case 'endSession': result = endSession_(request); break;
+      case 'logActivity': result = logActivity_(request); break;
+      case 'uploadFile': result = uploadFile_(request); break;
+      default: result = {ok:false, error:'Unsupported action.'};
+    }
+    return output_(result);
+  } catch (err) {
+    return output_({ok:false, error:err && err.message ? err.message : 'Request failed.'});
+  }
+}
+
+function createSession_(request) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = sheet_('Sessions');
+    let code = '';
+    for (let i = 0; i < 8; i++) {
+      code = randomCode_();
+      if (!findSessionByCode_(code)) break;
+      code = '';
+    }
+    if (!code) throw new Error('Could not allocate a session code. Try again.');
+    const sessionId = Utilities.getUuid();
+    const hostToken = randomToken_();
+    const now = new Date();
+    const expires = new Date(now.getTime() + APP.SESSION_MINUTES * 60000);
+    sheet.appendRow([sessionId, code, hash_(hostToken), '', 'WAITING', now, expires, '', cleanLabel_(request.label), '']);
+    activity_(sessionId, 'SESSION_CREATED', 'HOST');
+    return {ok:true, code:code, sessionToken:hostToken, expiresAt:expires.toISOString(), expiresInMinutes:APP.SESSION_MINUTES};
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function joinSession_(request) {
+  const code = String(request.code || '').trim().toUpperCase();
+  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) throw new Error('Enter a valid six-character session code.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const found = findSessionByCode_(code);
+    if (!found) throw new Error('Session not found. Check the code.');
+    const row = found.values;
+    if (row[4] !== 'WAITING' && row[4] !== 'ACTIVE') throw new Error('This session is no longer available.');
+    if (new Date(row[6]).getTime() < Date.now()) {
+      updateSessionCell_(found.row, 5, 'EXPIRED');
+      throw new Error('This session code has expired.');
+    }
+    if (row[3]) throw new Error('Someone has already joined this session.');
+    const guestToken = randomToken_();
+    const sheet = sheet_('Sessions');
+    sheet.getRange(found.row, 4).setValue(hash_(guestToken));
+    sheet.getRange(found.row, 5).setValue('ACTIVE');
+    sheet.getRange(found.row, 10).setValue(cleanLabel_(request.label));
+    activity_(row[0], 'GUEST_JOINED', 'GUEST');
+    return {ok:true, sessionId:row[0], sessionToken:guestToken, status:'ACTIVE', expiresAt:new Date(row[6]).toISOString()};
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function endSession_(request) {
+  const session = authorizeSession_(request.sessionId, request.sessionToken);
+  if (session.values[4] === 'ENDED') return {ok:true, status:'ENDED'};
+  updateSessionCell_(session.row, 5, 'ENDED');
+  sheet_('Sessions').getRange(session.row, 8).setValue(new Date());
+  activity_(session.values[0], 'SESSION_ENDED', 'PARTICIPANT');
+  return {ok:true, status:'ENDED'};
+}
+
+function logActivity_(request) {
+  const session = authorizeSession_(request.sessionId, request.sessionToken);
+  const event = String(request.event || '').replace(/[^A-Z0-9_ -]/gi, '').slice(0, 60);
+  if (!event) throw new Error('Activity event is required.');
+  activity_(session.values[0], event, 'PARTICIPANT');
+  return {ok:true};
+}
+
+function uploadFile_(request) {
+  const session = authorizeSession_(request.sessionId, request.sessionToken);
+  const name = String(request.name || 'shared-file').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
+  const mime = String(request.mimeType || 'application/octet-stream').slice(0, 120);
+  const base64 = String(request.base64 || '');
+  if (!base64 || base64.length > Math.ceil(APP.MAX_FILE_BYTES * 4 / 3) + 16) {
+    throw new Error('File is empty or exceeds the 5 MB limit.');
+  }
+  const bytes = Utilities.base64Decode(base64);
+  if (bytes.length > APP.MAX_FILE_BYTES) throw new Error('File exceeds the 5 MB limit.');
+  const blob = Utilities.newBlob(bytes, mime, name);
+  const folder = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty(APP.PROP_FOLDER_ID));
+  const file = folder.createFile(blob);
+  // Files remain private in the owner's Drive. Do not enable link sharing by default.
+  sheet_('Files').appendRow([new Date(), session.values[0], file.getId(), name, mime, bytes.length, 'SESSION_PARTICIPANT']);
+  activity_(session.values[0], 'FILE_UPLOADED', 'PARTICIPANT');
+  return {ok:true, fileId:file.getId(), name:name, sizeBytes:bytes.length, note:'Stored privately in the Veehicee Drive folder.'};
+}
+
+function getSessionStatus_(code) {
+  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) return {ok:false, error:'Invalid session code.'};
+  const found = findSessionByCode_(code);
+  if (!found) return {ok:false, error:'Session not found.'};
+  const row = found.values;
+  if (row[4] !== 'ENDED' && new Date(row[6]).getTime() < Date.now()) {
+    updateSessionCell_(found.row, 5, 'EXPIRED');
+    return {ok:true, status:'EXPIRED'};
+  }
+  return {ok:true, status:row[4], expiresAt:new Date(row[6]).toISOString()};
+}
+
+function authorizeSession_(sessionId, token) {
+  if (!sessionId || !token) throw new Error('Session credentials are required.');
+  const sheet = sheet_('Sessions');
+  const values = sheet.getDataRange().getValues();
+  const digest = hash_(String(token));
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    if (String(row[0]) === String(sessionId)) {
+      if (row[4] === 'ENDED' || row[4] === 'EXPIRED') throw new Error('Session is no longer active.');
+      if (new Date(row[6]).getTime() < Date.now()) {
+        updateSessionCell_(i + 1, 5, 'EXPIRED');
+        throw new Error('Session has expired.');
+      }
+      if (digest !== row[2] && digest !== row[3]) throw new Error('Invalid session credentials.');
+      return {row:i + 1, values:row};
+    }
+  }
+  throw new Error('Session not found.');
+}
+
+function findSessionByCode_(code) {
+  const values = sheet_('Sessions').getDataRange().getValues();
+  for (let i = values.length - 1; i >= 1; i--) {
+    if (String(values[i][1]) === code) return {row:i + 1, values:values[i]};
+  }
+  return null;
+}
+
+function updateSessionCell_(row, column, value) {
+  sheet_('Sessions').getRange(row, column).setValue(value);
+}
+
+function activity_(sessionId, event, actor) {
+  sheet_('Activity').appendRow([new Date(), sessionId, event, actor]);
+}
+
+function sheet_(name) {
+  const id = PropertiesService.getScriptProperties().getProperty(APP.PROP_SHEET_ID);
+  if (!id) throw new Error('Run setupVeehiceeRemoteAssist() first.');
+  const sheet = SpreadsheetApp.openById(id).getSheetByName(name);
+  if (!sheet) throw new Error('Missing data sheet: ' + name);
+  return sheet;
+}
+
+function randomCode_() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = Utilities.getRandomValues(6);
+  return Array.from(bytes).map(function(b) { return chars[b % chars.length]; }).join('');
+}
+
+function randomToken_() {
+  return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+}
+
+function hash_(value) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8);
+  return bytes.map(function(b) { const v = (b + 256) % 256; return ('0' + v.toString(16)).slice(-2); }).join('');
+}
+
+function cleanLabel_(value) {
+  return String(value || '').replace(/[<>\r\n]/g, '').trim().slice(0, 60);
+}
+
+function output_(object) {
+  return ContentService.createTextOutput(JSON.stringify(object)).setMimeType(ContentService.MimeType.JSON);
+}
