@@ -17,5 +17,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
+      - name: Restore Windows dependencies
+        run: dotnet restore windows/VeehiceeRemoteAssist/VeehiceeRemoteAssist.csproj
       - name: Build Windows WPF companion
         run: dotnet build windows/VeehiceeRemoteAssist/VeehiceeRemoteAssist.csproj --configuration Release
