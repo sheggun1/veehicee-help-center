@@ -12,7 +12,7 @@
 - Local stop and session expiry revoke input opt-in, close WebRTC and end the backend session.
 
 ## Important limits
-This source has not yet passed a successful CI build or physical-device test. It is not a production APK. Validate MediaProjection lifecycle, screen rotation, app backgrounding, Android-version restrictions, video encoder compatibility and real-network TURN operation before release.
+The Android source passed GitHub Actions build #35 and produced a debug APK artifact. It has not yet passed a physical-device or browser-to-device test and is not a production release APK. Validate MediaProjection lifecycle, screen rotation, app backgrounding, Android-version restrictions, video encoder compatibility and real-network TURN operation before release.
 
 ## Build
-Open the `android/` folder in Android Studio with JDK 17 and Android SDK 35, sync Gradle and build the debug APK. The GitHub Actions workflow also builds and uploads a debug APK artifact when it runs.
+Open the `android/` folder in Android Studio with JDK 17 and Android SDK 35, sync Gradle and build the debug APK. The GitHub Actions workflow builds and uploads the debug APK artifact. See [successful build #35](https://github.com/sheggun1/veehicee-help-center/actions/runs/48626589149) and download the APK from its Artifacts section.
