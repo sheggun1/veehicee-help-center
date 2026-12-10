@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class ScreenCaptureService : Service() {
     private var projection: MediaProjection? = null
+    private var projectionCallback: MediaProjection.Callback? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private val stopping = AtomicBoolean(false)
@@ -56,9 +57,10 @@ class ScreenCaptureService : Service() {
         try {
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             projection = manager.getMediaProjection(resultCode, data)
-            projection?.registerCallback(object : MediaProjection.Callback() {
+            projectionCallback = object : MediaProjection.Callback() {
                 override fun onStop() { stopCapture() }
-            }, null)
+            }
+            projection?.registerCallback(projectionCallback!!, null)
             startLocalCapture()
         } catch (error: Exception) {
             stopCapture()
@@ -116,6 +118,8 @@ class ScreenCaptureService : Service() {
         virtualDisplay = null
         try { imageReader?.setOnImageAvailableListener(null, null); imageReader?.close() } catch (_: Exception) {}
         imageReader = null
+        try { projectionCallback?.let { projection?.unregisterCallback(it) } } catch (_: Exception) {}
+        projectionCallback = null
         try { projection?.stop() } catch (_: Exception) {}
         projection = null
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -133,10 +137,12 @@ class ScreenCaptureService : Service() {
         if (!stopping.get()) {
             try { virtualDisplay?.release() } catch (_: Exception) {}
             try { imageReader?.close() } catch (_: Exception) {}
+            try { projectionCallback?.let { projection?.unregisterCallback(it) } } catch (_: Exception) {}
             try { projection?.stop() } catch (_: Exception) {}
         }
         virtualDisplay = null
         imageReader = null
+        projectionCallback = null
         projection = null
         super.onDestroy()
     }
