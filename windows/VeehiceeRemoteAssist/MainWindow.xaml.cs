@@ -84,7 +84,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            await EndSessionAsync(false);
+            await EndSessionAsync(true);
             StatusText.Text = "Could not connect: " + ex.Message;
             ConnectButton.IsEnabled = true;
             ConnectButton.Content = "Join and share my screen";
@@ -276,6 +276,7 @@ public partial class MainWindow : Window
 
     private void HandleRemoteInput(JsonObject message)
     {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action(() => HandleRemoteInput(message))); return; }
         if (!_sessionActive || InputConsentCheck.IsChecked != true || !IsSafeInputTarget()) return;
         var kind = message["kind"]?.GetValue<string>() ?? "";
         var sentAt = message["at"]?.GetValue<long>() ?? 0;
@@ -438,9 +439,13 @@ public partial class MainWindow : Window
 
     private async void StopButton_Click(object sender, RoutedEventArgs e) => await EndSessionAsync(true);
 
-    private async void Window_Closed(object? sender, EventArgs e)
+    private void Window_Closed(object? sender, EventArgs e)
     {
-        await EndSessionAsync(true);
+        _sessionActive = false;
+        _signalTimer?.Stop(); _captureTimer?.Stop();
+        try { _dataChannel?.close(); _peer?.close(); _peer?.Dispose(); _videoEncoder?.Dispose(); } catch { }
+        if (!string.IsNullOrWhiteSpace(_sessionId) && !string.IsNullOrWhiteSpace(_sessionToken))
+            _ = Task.Run(async () => { try { await ApiPostAsync(new JsonObject { ["action"] = "endSession", ["sessionId"] = _sessionId, ["sessionToken"] = _sessionToken }); } catch { } });
     }
 
     private void InputConsentCheck_Changed(object sender, RoutedEventArgs e) => SendInputStatus();
