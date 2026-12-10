@@ -106,7 +106,7 @@ async function startSignalPolling(){
   if(signalTimer)clearInterval(signalTimer);
   signalTimer=setInterval(async()=>{
     if(!sessionId||!sessionToken||role!=='host')return;
-    try{const result=await apiPost({action:'pollSignals',sessionId,sessionToken});for(const msg of (result.messages||[])){if(signalSeen.has(msg.signalId))continue;signalSeen.add(msg.signalId);await handleRtcSignal(msg.payload)}}catch(e){console.warn('Signalling poll failed:',e.message||e)}
+    try{const result=await apiPost({action:'pollSignals',sessionId,sessionToken});for(const msg of (result.messages||[])){if(signalSeen.has(msg.signalId))continue;signalSeen.add(msg.signalId);await handleRtcSignal(msg.payload)}}catch(e){console.warn('Signalling poll failed:',e.message||e);const reason=(e.message||'').toLowerCase();if(reason.includes('expired')||reason.includes('no longer active')||reason.includes('invalid session credentials'))endSession(false)}
   },1200);
 }
 async function handleRtcSignal(message){
