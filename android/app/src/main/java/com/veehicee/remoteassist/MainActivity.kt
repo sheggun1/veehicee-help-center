@@ -82,6 +82,8 @@ class MainActivity : Activity() {
             text = "Stop sharing"
             setOnClickListener {
                 startService(Intent(this@MainActivity, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP))
+                RemoteInputAccessibilityService.disableForSession(this@MainActivity)
+                inputOptIn.isChecked = false; inputOptIn.isEnabled = false
                 sessionId = ""; sessionToken = ""; iceServers = "[]"
                 status.text = "Sharing stopped"
             }
@@ -104,7 +106,10 @@ class MainActivity : Activity() {
                 sessionId = response.getString("sessionId")
                 sessionToken = response.getString("sessionToken")
                 iceServers = response.optJSONArray("iceServers")?.toString() ?: "[]"
+                RemoteInputAccessibilityService.disableForSession(this@MainActivity)
                 runOnUiThread {
+                    inputOptIn.isChecked = false
+                    inputOptIn.isEnabled = true
                     status.text = "Session verified. Approve Android's screen-sharing prompt to continue."
                     val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                     startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
@@ -150,6 +155,8 @@ class MainActivity : Activity() {
             if (sessionId.isNotBlank() && sessionToken.isNotBlank()) executor.execute {
                 try { apiPost(JSONObject().put("action","endSession").put("sessionId",sessionId).put("sessionToken",sessionToken)) } catch (_: Exception) {}
             }
+            RemoteInputAccessibilityService.disableForSession(this)
+            inputOptIn.isChecked = false; inputOptIn.isEnabled = false
             sessionId = ""; sessionToken = ""; iceServers = "[]"
         }
     }
