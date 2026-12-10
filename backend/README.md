@@ -65,3 +65,6 @@ Only authenticated session participants receive the ICE server configuration. Us
 ## 7. Signalling payloads
 
 Supported message types are `offer`, `answer`, and `candidate`. Keep payloads small; the API rejects signalling JSON larger than 48 KB. See `../docs/WEBRTC-SIGNALING.md` for the protocol sequence.
+
+
+After replacing `Code.gs`, save the project and deploy a **new version** of the existing Web App deployment. The existing `/exec` URL remains the same. Do not treat the new signalling endpoints as live until the deployment has been updated and a two-device session has been tested.
