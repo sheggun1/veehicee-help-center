@@ -24,9 +24,11 @@ jobs:
       - name: Build Windows WPF companion
         run: dotnet build windows/VeehiceeRemoteAssist/VeehiceeRemoteAssist.csproj --configuration Release
 
+      - name: Publish self-contained Windows x64 application
+        run: dotnet publish windows/VeehiceeRemoteAssist/VeehiceeRemoteAssist.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true
       - name: Upload Windows build output
         uses: actions/upload-artifact@v4
         with:
-          name: veehicee-windows-build
-          path: windows/VeehiceeRemoteAssist/bin/Release/net8.0-windows/**
+          name: veehicee-windows-x64
+          path: windows/VeehiceeRemoteAssist/bin/Release/net8.0-windows/win-x64/publish/**
           if-no-files-found: error
