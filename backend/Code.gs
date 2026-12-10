@@ -115,7 +115,7 @@ function createSession_(request) {
     const expires = new Date(now.getTime() + APP.SESSION_MINUTES * 60000);
     sheet.appendRow([sessionId, code, hash_(hostToken), '', 'WAITING', now, expires, '', cleanLabel_(request.label), '']);
     activity_(sessionId, 'SESSION_CREATED', 'HOST');
-    return {ok:true, sessionId:sessionId, code:code, sessionToken:hostToken, expiresAt:expires.toISOString(), expiresInMinutes:APP.SESSION_MINUTES, iceServers:iceServers_()};
+    return {ok:true, sessionId:sessionId, code:code, sessionToken:hostToken, expiresAt:expires.toISOString(), expiresInMinutes:APP.SESSION_MINUTES, iceServers:iceServers_(sessionId)};
   } finally {
     lock.releaseLock();
   }
@@ -142,7 +142,7 @@ function joinSession_(request) {
     sheet.getRange(found.row, 5).setValue('ACTIVE');
     sheet.getRange(found.row, 10).setValue(cleanLabel_(request.label));
     activity_(row[0], 'GUEST_JOINED', 'GUEST');
-    return {ok:true, sessionId:row[0], sessionToken:guestToken, status:'ACTIVE', expiresAt:new Date(row[6]).toISOString(), iceServers:iceServers_()};
+    return {ok:true, sessionId:row[0], sessionToken:guestToken, status:'ACTIVE', expiresAt:new Date(row[6]).toISOString(), iceServers:iceServers_(row[0])};
   } finally {
     lock.releaseLock();
   }
@@ -268,13 +268,24 @@ function tokenRole_(row, token) {
  * TURN credentials are returned only after a valid session participant token
  * has been established.
  */
-function iceServers_() {
+function iceServers_(sessionId) {
   const props = PropertiesService.getScriptProperties();
   const servers = [{urls:['stun:stun.l.google.com:19302']}];
   const urls = String(props.getProperty('VRA_TURN_URLS') || '').split(',').map(function(x){return x.trim();}).filter(Boolean);
-  const username = String(props.getProperty('VRA_TURN_USERNAME') || '');
-  const credential = String(props.getProperty('VRA_TURN_CREDENTIAL') || '');
-  if (urls.length && username && credential) servers.push({urls:urls, username:username, credential:credential});
+  const sharedSecret = String(props.getProperty('VRA_TURN_SHARED_SECRET') || '');
+  if (urls.length && sharedSecret) {
+    const ttl = Math.max(300, Math.min(3600, Number(props.getProperty('VRA_TURN_CREDENTIAL_TTL_SECONDS') || 900)));
+    const expiry = Math.floor(Date.now() / 1000) + ttl;
+    const username = expiry + ':' + String(sessionId).slice(0, 12);
+    const digest = Utilities.computeHmacSha1Signature(username, sharedSecret, Utilities.Charset.UTF_8);
+    const credential = Utilities.base64Encode(digest);
+    servers.push({urls:urls, username:username, credential:credential});
+  } else {
+    // Optional compatibility for TURN providers that issue their own short-lived credentials.
+    const username = String(props.getProperty('VRA_TURN_USERNAME') || '');
+    const credential = String(props.getProperty('VRA_TURN_CREDENTIAL') || '');
+    if (urls.length && username && credential) servers.push({urls:urls, username:username, credential:credential});
+  }
   return servers;
 }
 
