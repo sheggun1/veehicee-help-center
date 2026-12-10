@@ -10,13 +10,16 @@
 const APP = {
   VERSION: '1.0.0',
   SESSION_MINUTES: 30,
+  SIGNAL_TTL_SECONDS: 120,
+  MAX_SIGNAL_BYTES: 48000,
   MAX_FILE_BYTES: 5 * 1024 * 1024,
   PROP_SHEET_ID: 'VRA_SPREADSHEET_ID',
   PROP_FOLDER_ID: 'VRA_DRIVE_FOLDER_ID',
   SHEETS: {
     Sessions: ['SessionId', 'Code', 'HostTokenHash', 'GuestTokenHash', 'Status', 'CreatedAt', 'ExpiresAt', 'EndedAt', 'HostLabel', 'GuestLabel'],
     Activity: ['Timestamp', 'SessionId', 'Event', 'Actor'],
-    Files: ['Timestamp', 'SessionId', 'FileId', 'Name', 'MimeType', 'SizeBytes', 'UploadedBy']
+    Files: ['Timestamp', 'SessionId', 'FileId', 'Name', 'MimeType', 'SizeBytes', 'UploadedBy'],
+    Signals: ['SignalId', 'SessionId', 'Sender', 'Recipient', 'Payload', 'CreatedAt', 'ExpiresAt']
   }
 };
 
@@ -84,6 +87,8 @@ function doPost(e) {
       case 'endSession': result = endSession_(request); break;
       case 'logActivity': result = logActivity_(request); break;
       case 'uploadFile': result = uploadFile_(request); break;
+      case 'sendSignal': result = sendSignal_(request); break;
+      case 'pollSignals': result = pollSignals_(request); break;
       default: result = {ok:false, error:'Unsupported action.'};
     }
     return output_(result);
@@ -177,6 +182,58 @@ function uploadFile_(request) {
   sheet_('Files').appendRow([new Date(), session.values[0], file.getId(), name, mime, bytes.length, 'SESSION_PARTICIPANT']);
   activity_(session.values[0], 'FILE_UPLOADED', 'PARTICIPANT');
   return {ok:true, fileId:file.getId(), name:name, sizeBytes:bytes.length, note:'Stored privately in the Veehicee Drive folder.'};
+}
+
+
+/**
+ * Short-lived WebRTC signalling relay. Payloads are SDP/ICE only; never media.
+ * The sender/recipient roles are derived from the session token, not trusted
+ * from client input. Messages are deleted after retrieval or expiry.
+ */
+function sendSignal_(request) {
+  const session = authorizeSession_(request.sessionId, request.sessionToken);
+  const sender = tokenRole_(session.values, request.sessionToken);
+  const recipient = sender === 'HOST' ? 'GUEST' : 'HOST';
+  const payload = JSON.stringify(request.payload || {});
+  if (payload.length > APP.MAX_SIGNAL_BYTES) throw new Error('Signalling payload is too large.');
+  const sheet = sheet_('Signals');
+  const id = Utilities.getUuid();
+  const now = new Date();
+  const expiry = new Date(now.getTime() + APP.SIGNAL_TTL_SECONDS * 1000);
+  sheet.appendRow([id, session.values[0], sender, recipient, payload, now, expiry]);
+  return {ok:true, signalId:id, expiresAt:expiry.toISOString()};
+}
+
+function pollSignals_(request) {
+  const session = authorizeSession_(request.sessionId, request.sessionToken);
+  const recipient = tokenRole_(session.values, request.sessionToken);
+  const sheet = sheet_('Signals');
+  const values = sheet.getDataRange().getValues();
+  const now = Date.now();
+  const found = [];
+  const deleteRows = [];
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    if (String(row[1]) !== String(session.values[0])) continue;
+    const expiry = new Date(row[6]).getTime();
+    if (!expiry || expiry < now) { deleteRows.push(i + 1); continue; }
+    if (String(row[3]) === recipient) {
+      let payload;
+      try { payload = JSON.parse(String(row[4])); } catch (e) { payload = null; }
+      if (payload) found.push({signalId:String(row[0]), sender:String(row[2]), payload:payload});
+      deleteRows.push(i + 1);
+    }
+  }
+  // Delete bottom-up to keep row indexes stable.
+  deleteRows.sort(function(a,b){return b-a;}).forEach(function(row){sheet.deleteRow(row);});
+  return {ok:true, messages:found.slice(0,50), serverTime:new Date().toISOString()};
+}
+
+function tokenRole_(row, token) {
+  const digest = hash_(String(token));
+  if (digest === row[2]) return 'HOST';
+  if (digest === row[3]) return 'GUEST';
+  throw new Error('Invalid session credentials.');
 }
 
 function getSessionStatus_(code) {
