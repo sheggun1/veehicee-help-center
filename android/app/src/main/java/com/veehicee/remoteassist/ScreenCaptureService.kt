@@ -185,9 +185,9 @@ class ScreenCaptureService : Service() {
                 buffer.data.get(bytes)
                 val msg = try { JSONObject(String(bytes, Charsets.UTF_8)) } catch (_: Exception) { return }
                 if (msg.optString("type") == "remote-input") {
-                    // Intentional fail-closed placeholder: the AccessibilityService
-                    // must independently validate local opt-in before any action.
-                    sendControlStatus(false)
+                    val enabled = RemoteInputAccessibilityService.isEnabledForSession(this@ScreenCaptureService, sessionId)
+                    if (enabled) RemoteInputAccessibilityService.handleRemoteCommand(sessionId, msg)
+                    sendControlStatus(enabled)
                 }
             }
         })
